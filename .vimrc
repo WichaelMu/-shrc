@@ -27,6 +27,8 @@ Plugin 'rstacruz/sparkup', {'rtp': 'vim/'}
 " different version somewhere else.
 " Plugin 'ascenator/L9', {'name': 'newL9'}
 
+Plugin 'davidhalter/jedi-vim'
+
 " All of your Plugins must be added before the following line
 call vundle#end()            " required
 filetype plugin indent on    " required
@@ -74,13 +76,17 @@ Plug 'OmniSharp/omnisharp-vim'
 Plug 'powerman/vim-plugin-AnsiEsc'
 Plug 'dense-analysis/ale'
 Plug 'vim-scripts/AnsiEsc.vim'
+
+Plug 'hashivim/vim-terraform'
+
+Plug 'junegunn/fzf'
+Plug 'junegunn/fzf.vim'
+
 call plug#end()
 
 " colorscheme palenight
 
 set backspace=indent,eol,start
-
-Plugin 'davidhalter/jedi-vim'
 
 command! -nargs=1 G execute 'vimgrep /' . <q-args> . '/gj **/*' | copen | wincmd = | set nowrap
 
@@ -103,6 +109,8 @@ nnoremap <C-Right> :tabnext<CR>
 nnoremap <C-h> :tabprevious<CR>
 nnoremap <C-l> :tabnext<CR>
 
+" nnoremap <silent> <leader>G :
+
 " Auto stuffs
 " Only lint while you type, not on every file write
 let g:ale_lint_on_text_changed = 'normal'
@@ -112,6 +120,9 @@ let g:ale_lint_on_enter = 1
 " Use whichever linters you enabled above
 let g:ale_linters = {
 \   'python': [ 'pyright' ],
+\   'terraform': [ 'tflint' ],
+\   'sh': [ 'shellcheck' ],
+\   'yaml': [ 'yamllint' ],
 \}
 
 let b:ale_python_pyright_config = {
@@ -148,3 +159,134 @@ augroup auto_ansi_esc
     autocmd!
     autocmd BufReadPost * call AutoAnsiEsc()
 augroup END
+
+" fzf """"""""""""""""""""""" """"""""""""""""""""""""""""""""""""""""""""""""""
+set wildmenu
+set wildmode=longest,full
+set wildignorecase
+
+function! s:FPathPicked(state, lines) abort
+  try
+    if len(a:lines) < 2 || empty(a:lines[1])
+      return
+    endif
+    let l:key = a:lines[0]
+    let l:entry = a:lines[1]
+    let l:dir = get(readfile(a:state . '/cwd'), 0, '')
+    let l:path = l:dir . '/' . substitute(l:entry, '/$', '', '')
+    if isdirectory(l:path)
+      execute 'Explore ' . fnameescape(l:path)
+      return
+    endif
+    let l:cmd = get({
+      \ 'ctrl-x': 'rightbelow split',
+      \ 'ctrl-v': 'rightbelow vsplit',
+      \ 'ctrl-t': 'tabedit'
+      \ }, l:key, 'edit')
+    execute l:cmd . ' ' . fnameescape(l:path)
+  finally
+    call delete(a:state, 'rf')
+  endtry
+endfunction
+
+function! s:FPathExit(state, status) abort
+  if a:status != 0
+    call delete(a:state, 'rf')
+  endif
+endfunction
+
+function! s:BrowseFiles(start) abort
+  let l:script = shellescape(expand('~/.vim/scripts/fzf-path.py'))
+  let l:ignore = shellescape(expand('~/.vim/scripts/fzfignore'))
+  let l:state = tempname()
+  call mkdir(l:state, 'p')
+  let l:base_dir = getcwd()
+  let l:requested = empty(a:start) ? l:base_dir : fnamemodify(a:start, ':p')
+  let l:start_dir = isdirectory(l:requested) ? l:requested : l:base_dir
+  let l:initial = isdirectory(l:requested) ? '' : a:start
+  call writefile([l:base_dir], l:state . '/base')
+  call writefile([l:start_dir], l:state . '/cwd')
+  call writefile(['dir'], l:state . '/mode')
+
+  let l:base = 'python3 ' . l:script . ' '
+  let l:args = ' ' . l:ignore . ' ' . shellescape(l:state)
+  let l:list = l:base . 'list' . l:args
+  let l:tab = l:base . 'tab' . l:args
+  let l:up = l:base . 'up' . l:args
+  let l:enter = l:base . 'enter' . l:args
+  let l:prompt = l:base . 'prompt' . l:args
+  let l:toggle = l:base . 'toggle' . l:args
+
+  let l:options = [
+        \ '--query', l:initial,
+        \ '--prompt', '[DIR] ./ > ',
+        \ '--tiebreak=index', '--scheme=path', '--layout=reverse-list',
+        \ '--no-multi', '--expect=ctrl-x,ctrl-v,ctrl-t',
+        \ '--header', 'C-A DIR/ALL  TAB complete/enter dir  C-W/S-TAB back  ENTER open/enter  C-X/C-V/C-T split/tab',
+        \ '--bind', 'start:transform-prompt(' . l:prompt . ')',
+        \ '--bind', 'ctrl-a:transform(' . l:toggle . ')',
+        \ '--bind', 'tab:transform-query(' . l:tab . ' {})+reload(' . l:list . ')+transform-prompt(' . l:prompt . ')',
+        \ '--bind', 'btab,ctrl-w:transform-query(' . l:up . ')+reload(' . l:list . ')+transform-prompt(' . l:prompt . ')',
+        \ '--bind', 'enter:transform(' . l:enter . ' {})',
+        \ ]
+  let l:spec = {
+        \ 'source': l:list,
+        \ 'options': l:options,
+        \ 'sink*': function('s:FPathPicked', [l:state]),
+        \ 'exit': function('s:FPathExit', [l:state]),
+        \ }
+  " Optional: preserve your personalised popup dimensions in .vimrc using:
+  " let g:fzf_path_window = {'width': 0.75, 'height': 0.55, 'border': 'rounded'}
+  if exists('g:fzf_path_window')
+    let l:spec.window = g:fzf_path_window
+  endif
+  call fzf#run(fzf#wrap('Files', l:spec))
+endfunction
+
+command! -nargs=? -complete=dir Files call <SID>BrowseFiles(<q-args>)
+command! -nargs=? -complete=dir FPath call <SID>BrowseFiles(<q-args>)
+nnoremap <silent> <leader>F :Files<CR>
+command! -nargs=? -complete=dir FilesAll call fzf#vim#files(<q-args>)
+nnoremap <silent> <leader>A :FilesAll<CR>
+
+" vim-fugitive """""""""""""" """"""""""""""""""""""""""""""""""""""""""""""""""
+
+function! s:OpenHeadDiff() abort
+    let l:work = win_getid()
+
+    Gvdiffsplit HEAD
+
+    let l:head = win_getid()
+
+    " HEAD comparison pane
+    let b:head_diff_work = l:work
+    let b:head_diff_ref = l:head
+    nnoremap <silent> <buffer> q :call <SID>CloseHeadDiff()<CR>
+
+    " Original working file pane
+    call win_gotoid(l:work)
+    let b:head_diff_work = l:work
+    let b:head_diff_ref = l:head
+    nnoremap <silent> <buffer> q :call <SID>CloseHeadDiff()<CR>
+
+    call win_gotoid(l:head)
+endfunction
+
+function! s:CloseHeadDiff() abort
+    let l:work = get(b:, 'head_diff_work', 0)
+    let l:head = get(b:, 'head_diff_ref', 0)
+
+    " Close the HEAD comparison
+    if win_gotoid(l:head)
+        silent! nunmap <buffer> q
+        close
+    endif
+
+    " Return to original working file
+    if win_gotoid(l:work)
+        silent! nunmap <buffer> q
+        diffoff
+    endif
+endfunction
+
+nnoremap <silent> <leader>D :call <SID>OpenHeadDiff()<CR>

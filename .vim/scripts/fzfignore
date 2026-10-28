@@ -1,0 +1,27 @@
+# Add one glob per line; # starts a comment.
+# Name/ matches a directory of that name anywhere.
+# *.ext matches a file or folder name anywhere.
+# a/b/ matches that path at any depth. No !negation supported.
+
+.git/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.terraform/modules/
+.terraform/providers/
+.terraform**
+.terraform.lock.hcl
+
+build/
+dist/
+
+*.pyc
+*.pyo
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+*.swp
