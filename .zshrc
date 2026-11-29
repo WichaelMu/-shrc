@@ -374,7 +374,7 @@ alias __REBOOT_BIOS__="__REBOOT_UEFI__"
 alias __RESTART_BT__="systemctl restart bluetooth"
 alias boot_win="sudo grub-reboot 2 && reboot"
 alias __REBOOT_WIN__="boot_win"
-alias __CLR_BOOT__="sudo apt-get purge $(dpkg -l linux-{image,headers}-"[0-9]*" | awk '/ii/{print $2}' | grep -ve "$(uname -r | sed -r 's/-[a-z]+[0-9]+//')")"
+# alias __CLR_BOOT__="sudo apt-get purge $(dpkg -l linux-{image,headers}-"[0-9]*" | awk '/ii/{print $2}' | grep -ve "$(uname -r | sed -r 's/-[a-z]+[0-9]+//')")"
 
 alias __REFRESH__="sudo swapoff -a && sudo swapon -a"
 
