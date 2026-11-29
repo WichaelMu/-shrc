@@ -291,7 +291,7 @@ export DITLOC=~/Documents/IT\ OPS
 export CUSTOM_PYTHON_MODULES=$TESTBENCHLOC/ds/
 export CUSTOM_PYTHON_SUBMODULES=$DITLOC/py-data-log-event-module/:$DITLOC/py-data-manifest-engine/:$DITLOC/py-msk-serverless-data-streaming-client:$DITLOC/py-data-rule-engine-module/
 #export CUSTOM_PYTHON_MODULES=$DITLOC/py-data-manifest-engine/src/manifest_engine:$DITLOC/py-msk-serverless-data-streaming-client/src/kafka_event_module
-export CONSTANT_PYTHONPATH=$PYTHONPATH:$CUSTOM_PYTHON_MODULES:$CUSTOM_PYTHON_SUBMODULES
+export CONSTANT_PYTHONPATH=$PYTHONPATH:$CUSTOM_PYTHON_MODULES:$CUSTOM_PYTHON_SUBMODULES:$TESTBENCHLOC/genius-invokation
 
 export AWS_DEV_INTE="159851557642"
 export AWS_SANDPIT="046955552049"
@@ -324,6 +324,7 @@ alias DIT="cd ~/Documents/IT\ OPS/"
 alias tbench="cd ~/Documents/testbench/"
 alias py="python3"
 alias csc="$TESTBENCHLOC/cscompile/cscompile.sh $@"
+alias cx="codex --sandbox workspace-write --ask-for-approval on-request $@"
 
 alias glog="git log"
 alias glogn="ghash $1"
@@ -373,6 +374,7 @@ alias __REBOOT_BIOS__="__REBOOT_UEFI__"
 alias __RESTART_BT__="systemctl restart bluetooth"
 alias boot_win="sudo grub-reboot 2 && reboot"
 alias __REBOOT_WIN__="boot_win"
+alias __CLR_BOOT__="sudo apt-get purge $(dpkg -l linux-{image,headers}-"[0-9]*" | awk '/ii/{print $2}' | grep -ve "$(uname -r | sed -r 's/-[a-z]+[0-9]+//')")"
 
 alias __REFRESH__="sudo swapoff -a && sudo swapon -a"
 
